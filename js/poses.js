@@ -312,7 +312,7 @@
         out += `<circle cx="${f1(p.h[0] - 3.3)}" cy="${f1(p.h[1] - 1)}" r="1.5" fill="${eye}"/><circle cx="${f1(p.h[0] + 3.3)}" cy="${f1(p.h[1] - 1)}" r="1.5" fill="${eye}"/>`;
       } else {
         const F = facing(p), U = norm([p.h[0] - p.s[0], p.h[1] - p.s[1]]);
-        out += `<circle cx="${f1(p.h[0] + F[0] * 9.3 - U[0] * 1)}" cy="${f1(p.h[1] + F[1] * 9.3 - U[1] * 1)}" r="2.6" fill="${near}"/>`; // الأنف
+        out += `<circle cx="${f1(p.h[0] + F[0] * 8.7 - U[0] * 0.5)}" cy="${f1(p.h[1] + F[1] * 8.7 - U[1] * 0.5)}" r="1.5" fill="${near}"/>`; // الأنف: بروز خفيف
         out += `<circle cx="${f1(p.h[0] + F[0] * 4.6 + U[0] * 2)}" cy="${f1(p.h[1] + F[1] * 4.6 + U[1] * 2)}" r="1.6" fill="${eye}"/>`; // العين
       }
     }

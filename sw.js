@@ -1,5 +1,5 @@
 // عامل الخدمة: يخزّن التطبيق كاملًا عند أول فتح ليعمل دون إنترنت
-const CACHE = 'nefes-v6';
+const CACHE = 'nefes-v7';
 const FONTS = 'nefes-fonts-v1';
 const ASSETS = ['./', './index.html', './css/style.css', './js/i18n.js', './js/exercises.js', './js/exercises-en.js', './js/poses.js', './js/muscles.js', './js/planner.js', './js/app.js',
   './manifest.webmanifest', './icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
