@@ -116,7 +116,7 @@ ol.steps li { margin-bottom: 6px; }
 .player .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .player .bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
 .player .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; min-height: 0; }
-.player .stage svg.fig { max-height: 38vh; width: auto; max-width: 100%; aspect-ratio: 200/160; }
+.player .stage svg.fig { max-height: 38vh; width: auto; max-width: 100%; aspect-ratio: 200/174; }
 .player .big { font-size: 4.2rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .player .phase { font-size: .85rem; color: var(--muted); }
 .player.rest { background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
@@ -162,3 +162,6 @@ table.src td { border-bottom: 1px solid var(--line); padding: 6px 4px; vertical-
 .frame .num { position: absolute; top: 4px; inset-inline-start: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font-size: .72rem; display: grid; place-items: center; font-weight: 700; }
 .fig-legend { flex-wrap: wrap; justify-content: center; margin-top: 10px; font-size: .78rem; }
 .fig-legend i.dash { background: none; border-top: 2px dashed var(--arrow); border-radius: 0; height: 0; width: 16px; align-self: center; }
+#demoFig { touch-action: pan-y; cursor: grab; user-select: none; }
+#demoFig.grabbing { cursor: grabbing; }
+.demo-rot { text-align: center; margin: 6px 0 0; font-size: .78rem; }

@@ -1,5 +1,5 @@
 /* مكتبة الوضعيات ومحرّك الرسوم المتحركة للتمارين (SVG أصلي)
- * نظام الإحداثيات: viewBox 0 0 200 160 والأرض عند y=150
+ * نظام الإحداثيات: الأرض عند y=150، والإطار المعروض viewBox 0 -14 200 174
  * مفاتيح الوضعية: h الرأس، s الكتف/الرقبة، p الحوض، m منتصف العمود (اختياري للانحناء)
  * e1/w1 المرفق/الرسغ القريب، e2/w2 البعيد، k1/a1 الركبة/الكاحل القريب، k2/a2 البعيد
  * view: side|front، toe: 1 أو -1 لقلب اتجاه القدم، prop: wall|chair|box
@@ -179,7 +179,11 @@
     hipCircles: [HIP_CIRCLE, mirror(HIP_CIRCLE)],
   };
 
-  // ===== المحرّك =====
+  // ===== المحرّك: مجسّم ثلاثي الأبعاد مرسوم بـ SVG دون مكتبات =====
+  // كل وضعية ثنائية الأبعاد تُحوَّل إلى نقاط ثلاثية الأبعاد:
+  // العرض الجانبي: x = الأمام، y = الارتفاع، z = الجانب (القريب +)
+  // العرض الأمامي: z = 100 - x، والأمام = +x
+  // ثم تُدار حول المحور العمودي بزاوية a وتُسقط على الشاشة.
   const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   const mid = (p) => p.m || [(p.s[0] + p.p[0]) / 2, (p.s[1] + p.p[1]) / 2];
@@ -187,6 +191,8 @@
   const pt = (q) => f1(q[0]) + ',' + f1(q[1]);
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const norm = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  const RAD = Math.PI / 180;
+  const VB = '0 -14 200 174'; // مساحة إضافية فوق الرأس للقفز ورفع الذراعين
 
   function interp(A, B, t) {
     const o = { view: A.view, prop: A.prop || B.prop, propX: A.propX, toe: A.toe, flip: A.flip, face: A.face };
@@ -197,11 +203,8 @@
     return o;
   }
 
-  function foot(k, a, pose, side) {
-    if (pose.view === 'front') {
-      const dir = a[0] < 100 ? -1 : a[0] > 100 ? 1 : (side === 1 ? -1 : 1);
-      return [a[0] + dir * 7, a[1] + 1];
-    }
+  // اتجاه القدم في العرض الجانبي (من الكاحل إلى أصابع القدم)
+  function foot(k, a, pose) {
     let dx = a[0] - k[0], dy = a[1] - k[1];
     const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
     let t = pose.toe || 1;
@@ -209,117 +212,153 @@
     return [a[0] + dy * 9 * t, a[1] - dx * 9 * t];
   }
 
-  // طرف مخروطي: سميك عند المفصل الأول ورفيع عند الثاني
-  function limb(a, b, wa, wb, c, extra = '') {
-    const [ux, uy] = norm([b[0] - a[0], b[1] - a[1]]);
-    const nx = -uy, ny = ux, ha = wa / 2, hb = wb / 2;
-    return `<path d="M${pt([a[0] + nx * ha, a[1] + ny * ha])} L${pt([b[0] + nx * hb, b[1] + ny * hb])} L${pt([b[0] - nx * hb, b[1] - ny * hb])} L${pt([a[0] - nx * ha, a[1] - ny * ha])}Z" fill="${c}"${extra}/>` +
-      `<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="${f1(ha)}" fill="${c}"${extra}/><circle cx="${f1(b[0])}" cy="${f1(b[1])}" r="${f1(hb)}" fill="${c}"${extra}/>`;
-  }
-
-  // اتجاه الوجه/مقدمة الجسم: عمودي على العمود الفقري
+  // اتجاه مقدمة الجسم في العرض الجانبي: عمودي على العمود الفقري
   function facing(p) {
     const [x, y] = norm([p.s[0] - p.p[0], p.s[1] - p.p[1]]);
     const sg = (p.flip ? -1 : 1) * (p.face || 1);
     return [-y * sg, x * sg];
   }
 
-  // عينات على منحنى الجذع مع عرض متغيّر (كتفان، صدر، خصر، حوض)
-  function torso(p) {
-    const m = mid(p), s = p.s, q = p.p;
-    const c = [1.4 * m[0] - 0.2 * (s[0] + q[0]), 1.4 * m[1] - 0.2 * (s[1] + q[1])];
-    const W = p.view === 'front' ? [13, 12, 9.5, 11.5] : [8.5, 10, 7.5, 9];
-    const wAt = (t) => (t < 0.3 ? W[0] + (W[1] - W[0]) * t / 0.3 : t < 0.65 ? W[1] + (W[2] - W[1]) * (t - 0.3) / 0.35 : W[2] + (W[3] - W[2]) * (t - 0.65) / 0.35);
-    const F = facing(p), out = [];
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12, u = 1 - t;
-      const P = [u * u * s[0] + 2 * u * t * c[0] + t * t * q[0], u * u * s[1] + 2 * u * t * c[1] + t * t * q[1]];
-      const d = norm([2 * u * (c[0] - s[0]) + 2 * t * (q[0] - c[0]), 2 * u * (c[1] - s[1]) + 2 * t * (q[1] - c[1])]);
-      let n = [-d[1], d[0]];
-      if (n[0] * F[0] + n[1] * F[1] < 0) n = [-n[0], -n[1]];
-      out.push({ P, n, w: wAt(t) });
+  const defaultAngle = (p) => (p.view === 'front' ? 62 : 28);
+
+  /** يبني الهيكل ثلاثي الأبعاد: نقاط المفاصل مع الكتفين والوركين يمينًا ويسارًا */
+  function skeleton(p) {
+    const P = {};
+    if (p.view === 'front') {
+      const sw = p.flip ? -1 : 1; // الطرف 1 على يسار الشاشة ما لم تكن الوضعية معكوسة
+      const W = (q, dx = 0, fwd = 0) => [100 + fwd, q[1], 100 - (q[0] + dx)];
+      P.h = W(p.h); P.s = W(p.s); P.p = W(p.p); P.m = W(mid(p));
+      P.sh1 = W(p.s, -11 * sw); P.sh2 = W(p.s, 11 * sw);
+      P.hp1 = W(p.p, -6.5 * sw); P.hp2 = W(p.p, 6.5 * sw);
+      ['e1', 'w1', 'e2', 'w2', 'k1', 'a1', 'k2', 'a2'].forEach((k) => (P[k] = W(p[k])));
+      P.t1 = W(p.a1, 0, 8); P.t2 = W(p.a2, 0, 8); P.hl1 = W(p.a1, 0, -2); P.hl2 = W(p.a2, 0, -2);
+      P.fwd = [1, 0, 0];
+    } else {
+      const W = (q, z) => [q[0], q[1], z];
+      P.h = W(p.h, 0); P.s = W(p.s, 0); P.p = W(p.p, 0); P.m = W(mid(p), 0);
+      P.sh1 = W(p.s, 11); P.sh2 = W(p.s, -11); P.hp1 = W(p.p, 6.5); P.hp2 = W(p.p, -6.5);
+      P.e1 = W(p.e1, 12); P.w1 = W(p.w1, 11); P.e2 = W(p.e2, -12); P.w2 = W(p.w2, -11);
+      P.k1 = W(p.k1, 6.5); P.a1 = W(p.a1, 6.5); P.k2 = W(p.k2, -6.5); P.a2 = W(p.a2, -6.5);
+      const t1 = foot(p.k1, p.a1, p), t2 = foot(p.k2, p.a2, p);
+      P.t1 = W(t1, 6.5); P.t2 = W(t2, -6.5);
+      P.hl1 = W(lerp(p.a1, t1, -0.25), 6.5); P.hl2 = W(lerp(p.a2, t2, -0.25), -6.5);
+      const F = facing(p); P.fwd = [F[0], F[1], 0];
     }
-    return out;
-  }
-  // جزء من الجذع: i0..i1 من العينات، والجانب: front|back|all
-  function torsoPart(T, i0, i1, side, c, extra = '') {
-    const a = side === 'back' ? -1 : side === 'front' ? 0 : -1, b = side === 'front' ? 1 : side === 'back' ? 0 : 1;
-    const A = [], B = [];
-    for (let i = i0; i <= i1; i++) { const { P, n, w } = T[i]; A.push([P[0] + n[0] * w * b, P[1] + n[1] * w * b]); B.push([P[0] + n[0] * w * a, P[1] + n[1] * w * a]); }
-    return `<path d="M${A.map(pt).join(' L')} L${B.reverse().map(pt).join(' L')}Z" fill="${c}" stroke="${c}" stroke-width="2" stroke-linejoin="round"${extra}/>`;
+    return P;
   }
 
-  // ربط العضلات بأجزاء الجسم المرسوم
+  /** إسقاط نقطة: [x الشاشة، y الشاشة، العمق (الأكبر أقرب)] */
+  function proj(q, a) {
+    const c = Math.cos(a * RAD), s = Math.sin(a * RAD);
+    return [100 + (q[0] - 100) * c - q[2] * s, q[1], (q[0] - 100) * s + q[2] * c];
+  }
+
+  // كبسولة مخروطية مسقطة: دائرتان ومماسّان خارجيان
+  function capsule(a, b, ra, rb) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy);
+    if (d <= Math.abs(ra - rb) + 0.05) { const r = Math.max(ra, rb), c = ra >= rb ? a : b; return circ(c, r); }
+    const ang = Math.atan2(dy, dx), phi = Math.acos((ra - rb) / d);
+    const P = (c, r, t) => [c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)];
+    const p1 = P(a, ra, ang + phi), p2 = P(b, rb, ang + phi), p3 = P(b, rb, ang - phi), p4 = P(a, ra, ang - phi);
+    return `M${pt(p1)} L${pt(p2)} A${f1(rb)} ${f1(rb)} 0 ${2 * phi > Math.PI ? 1 : 0} 0 ${pt(p3)} L${pt(p4)} A${f1(ra)} ${f1(ra)} 0 ${2 * phi < Math.PI ? 1 : 0} 0 ${pt(p1)}Z`;
+  }
+  const circ = (c, r) => `M${f1(c[0] - r)},${f1(c[1])} a${f1(r)},${f1(r)} 0 1,0 ${f1(2 * r)},0 a${f1(r)},${f1(r)} 0 1,0 ${f1(-2 * r)},0Z`;
+
+  // ربط العضلات بأجزاء المجسّم
   const HL = {
-    chest: ['tu', 'front'], abs: ['tl', 'front'], core: ['tl', 'front'], obliques: ['tl', 'all'],
-    upperBack: ['tu', 'back'], lats: ['tu', 'back'], traps: ['tu', 'back'], lowerBack: ['tl', 'back'],
-    shoulders: ['sh'], neck: ['neck'], glutes: ['hip'], hipFlexors: ['hip'], abductors: ['hip'],
-    quads: ['thigh'], hamstrings: ['thigh'], adductors: ['thigh'], calves: ['shin'],
-    biceps: ['uarm'], triceps: ['uarm'], forearms: ['farm']
+    chest: 'chest', upperBack: 'chest', lats: 'chest', traps: 'chest',
+    abs: 'abs', core: 'abs', obliques: 'abs', lowerBack: 'abs',
+    shoulders: 'sh', neck: 'neck', glutes: 'hip', hipFlexors: 'hip', abductors: 'hip',
+    quads: 'thigh', hamstrings: 'thigh', adductors: 'thigh', calves: 'shin',
+    biceps: 'uarm', triceps: 'uarm', forearms: 'farm'
   };
-  function hlParts(list) {
-    const o = {};
-    (list || []).forEach((id) => { const h = HL[id]; if (!h) return; if (h[0] === 'tu' || h[0] === 'tl') { o[h[0]] = o[h[0]] && o[h[0]] !== h[1] ? 'all' : h[1]; } else o[h[0]] = true; });
-    return o;
+  const hlSet = (list) => new Set((list || []).map((id) => HL[id]).filter(Boolean));
+
+  // التدرّجات اللونية (تُضاف مرة واحدة للصفحة)
+  function ensureDefs() {
+    if (!global.document || document.getElementById('fig3d-defs')) return;
+    const g = (id, a, b, c) => `<radialGradient id="${id}" cx=".36" cy=".3" r=".8"><stop offset="0" style="stop-color:${a}"/><stop offset=".55" style="stop-color:${b}"/><stop offset="1" style="stop-color:${c}"/></radialGradient>`;
+    const el = document.createElement('div');
+    el.innerHTML = `<svg id="fig3d-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      ${g('gBody', 'color-mix(in srgb, var(--fig) 45%, #fff)', 'var(--fig)', 'color-mix(in srgb, var(--fig) 62%, #000)')}
+      ${g('gFar', 'color-mix(in srgb, var(--fig) 80%, #fff)', 'color-mix(in srgb, var(--fig) 78%, #000)', 'color-mix(in srgb, var(--fig) 45%, #000)')}
+      ${g('gHot', 'color-mix(in srgb, var(--m1) 45%, #fff)', 'var(--m1)', 'color-mix(in srgb, var(--m1) 60%, #000)')}
+      ${g('gHotFar', 'color-mix(in srgb, var(--m1) 85%, #fff)', 'color-mix(in srgb, var(--m1) 75%, #000)', 'color-mix(in srgb, var(--m1) 45%, #000)')}
+    </defs></svg>`;
+    document.body.appendChild(el.firstChild);
   }
 
-  function propSvg(pose) {
-    const c = 'var(--prop)';
-    if (pose.prop === 'wall') return `<rect x="${pose.propX - (pose.propX < 100 ? 8 : 0)}" y="0" width="8" height="150" fill="${c}" rx="2"/>`;
-    if (pose.prop === 'chair') return `<rect x="36" y="108" width="46" height="6" rx="2" fill="${c}"/><rect x="38" y="114" width="5" height="36" fill="${c}"/><rect x="75" y="114" width="5" height="36" fill="${c}"/><rect x="36" y="66" width="5" height="44" fill="${c}"/>`;
-    if (pose.prop === 'chair2') return `<rect x="132" y="124" width="46" height="6" rx="2" fill="${c}"/><rect x="134" y="130" width="5" height="20" fill="${c}"/><rect x="171" y="130" width="5" height="20" fill="${c}"/>`;
-    if (pose.prop === 'box') return `<rect x="110" y="124" width="46" height="26" rx="3" fill="${c}"/>`;
+  function propSvg(pose, a) {
+    const c = 'var(--prop)', k = Math.abs(Math.cos(a * RAD));
+    const X = (x) => 100 + (x - 100) * Math.cos(a * RAD);
+    const rect = (x, y, w, h, rx = 2) => { const x1 = X(x), x2 = X(x + w); return `<rect x="${f1(Math.min(x1, x2))}" y="${y}" width="${f1(Math.max(Math.abs(x2 - x1), 4))}" height="${h}" rx="${rx}" fill="${c}"/>`; };
+    if (pose.prop === 'wall') return rect(pose.propX - (pose.propX < 100 ? 8 : 0), 0, 8 + 14 * (1 - k), 150);
+    if (pose.prop === 'chair') return rect(36, 108, 46, 6) + rect(38, 114, 5, 36) + rect(75, 114, 5, 36) + rect(36, 66, 5, 44);
+    if (pose.prop === 'chair2') return rect(132, 124, 46, 6) + rect(134, 130, 5, 20) + rect(171, 130, 5, 20);
+    if (pose.prop === 'box') return rect(110, 124, 46, 26, 3);
     return '';
   }
 
-  /** يرسم جسمًا كاملًا. o.hl: قائمة العضلات الأساسية لتلوينها، o.plain: بلا تلوين ولا وجه (للخيال) */
+  /** يرسم المجسّم. o.hl: العضلات الأساسية (أحمر)، o.angle: زاوية التدوير، o.plain: ظل مسطّح */
   function body(p, o = {}) {
-    const near = o.near || 'var(--fig)', far = o.far || 'var(--fig-far)';
-    const H = o.plain ? {} : hlParts(o.hl), hot = 'var(--m1)', hotFar = 'var(--m1)', fo = ' opacity=".6"';
-    const front = p.view === 'front';
-    const T = torso(p);
-    let out = '';
-    const leg = (k, a, isNear, side) => {
-      const c = isNear ? near : far, w = isNear ? 1 : 0.88;
-      let r = limb(p.p, k, 12 * w, 8.5 * w, H.thigh ? (isNear ? hot : hotFar) : c, H.thigh && !isNear ? fo : '');
-      r += limb(k, a, 8 * w, 5.5 * w, H.shin ? (isNear ? hot : hotFar) : c, H.shin && !isNear ? fo : '');
-      const toe = foot(k, a, p, side), heel = [a[0] - (toe[0] - a[0]) * 0.25, a[1] - (toe[1] - a[1]) * 0.25];
-      r += limb(heel, toe, 5.5 * w, 4.5 * w, c);
-      return r;
-    };
-    const arm = (e, w2, isNear) => {
-      const c = isNear ? near : far, w = isNear ? 1 : 0.88;
-      let r = limb(p.s, e, 7.5 * w, 6 * w, H.uarm ? (isNear ? hot : hotFar) : c, H.uarm && !isNear ? fo : '');
-      r += limb(e, w2, 5.8 * w, 4.6 * w, H.farm ? (isNear ? hot : hotFar) : c, H.farm && !isNear ? fo : '');
-      r += `<circle cx="${f1(w2[0])}" cy="${f1(w2[1])}" r="${f1(3.4 * w)}" fill="${c}"/>`;
-      return r;
-    };
-    // الأطراف البعيدة أولًا ثم الجذع ثم القريبة
-    out += leg(p.k2, p.a2, false, 2);
-    out += arm(p.e2, p.w2, false);
+    const a = o.angle === undefined ? defaultAngle(p) : o.angle;
+    const S = skeleton(p), Q = {};
+    Object.keys(S).forEach((k) => { if (k !== 'fwd') Q[k] = proj(S[k], a); });
+    const H = o.plain ? new Set() : hlSet(o.hl);
+    const center = (Q.s[2] + Q.p[2]) / 2;
+    const parts = [];
+    const add = (path, depth, hot) => parts.push({ path, depth, hot });
+    const cap = (k1, k2, r1, r2, hot, bias = 0) => add(capsule(Q[k1], Q[k2], r1, r2), (Q[k1][2] + Q[k2][2]) / 2 + bias, hot);
+    const ball = (q, r, hot, bias = 0) => add(circ(q, r), q[2] + bias, hot);
+    // الجذع: نصفان متوازيان لكل قسم يعطيان عرضًا أكبر من العمق
+    const chestTop = lerp(S.s, S.p, 0.08), waist = [S.m[0], S.m[1], S.m[2]];
+    [-4.5, 4.5].forEach((dz) => {
+      const A = proj([chestTop[0], chestTop[1], S.s[2] + dz], a), B = proj([waist[0], waist[1], waist[2] + dz], a), C = proj([S.p[0], S.p[1], S.p[2] + dz], a);
+      add(capsule(A, B, 8.6, 7.2), (A[2] + B[2]) / 2, H.has('chest'));
+      add(capsule(B, C, 7.2, 7.6), (B[2] + C[2]) / 2 - 0.5, H.has('abs'));
+    });
+    cap('hp1', 'hp2', 7.8, 7.8, H.has('hip'), -0.4);
+    cap('sh1', 'sh2', 5.8, 5.8, false, -0.2);
+    ball(Q.sh1, 5.9, H.has('sh'), 0.3); ball(Q.sh2, 5.9, H.has('sh'), 0.3);
     // الرقبة والرأس
-    const nk = lerp(p.s, p.h, 0.55);
-    out += limb(p.s, nk, 6.5, 5.5, H.neck ? hot : near);
-    out += torsoPart(T, 0, 12, 'all', near);
-    if (H.tu) out += torsoPart(T, 1, 6, front ? 'all' : H.tu, hot);
-    if (H.tl) out += torsoPart(T, 6, 11, front ? 'all' : H.tl, hot);
-    if (H.hip) out += `<circle cx="${f1(p.p[0])}" cy="${f1(p.p[1])}" r="${front ? 10 : 9}" fill="${hot}"/>`;
-    if (H.sh) out += `<circle cx="${f1(T[1].P[0])}" cy="${f1(T[1].P[1])}" r="7" fill="${hot}"/>`;
-    out += `<circle cx="${f1(p.h[0])}" cy="${f1(p.h[1])}" r="9.5" fill="${near}"/>`;
-    if (!o.plain) {
-      const eye = 'var(--surface2)';
-      if (front) {
-        out += `<circle cx="${f1(p.h[0] - 3.3)}" cy="${f1(p.h[1] - 1)}" r="1.5" fill="${eye}"/><circle cx="${f1(p.h[0] + 3.3)}" cy="${f1(p.h[1] - 1)}" r="1.5" fill="${eye}"/>`;
-      } else {
-        const F = facing(p), U = norm([p.h[0] - p.s[0], p.h[1] - p.s[1]]);
-        out += `<circle cx="${f1(p.h[0] + F[0] * 8.7 - U[0] * 0.5)}" cy="${f1(p.h[1] + F[1] * 8.7 - U[1] * 0.5)}" r="1.5" fill="${near}"/>`; // الأنف: بروز خفيف
-        out += `<circle cx="${f1(p.h[0] + F[0] * 4.6 + U[0] * 2)}" cy="${f1(p.h[1] + F[1] * 4.6 + U[1] * 2)}" r="1.6" fill="${eye}"/>`; // العين
-      }
-    }
-    out += leg(p.k1, p.a1, true, 1);
-    out += arm(p.e1, p.w1, true);
+    Q.nk = proj(lerp3(S.s, S.h, 0.6), a);
+    cap('s', 'nk', 3.8, 3.4, H.has('neck'), 0.5);
+    ball(Q.h, 9.3, false, 1);
+    // الأطراف
+    [1, 2].forEach((i) => {
+      cap('sh' + i, 'e' + i, 4.6, 3.7, H.has('uarm'));
+      cap('e' + i, 'w' + i, 3.6, 2.8, H.has('farm'));
+      ball(Q['w' + i], 3.3, false, 0.2);
+      cap('hp' + i, 'k' + i, 6.6, 4.8, H.has('thigh'));
+      cap('k' + i, 'a' + i, 4.7, 3.1, H.has('shin'));
+      cap('hl' + i, 't' + i, 3.3, 2.6, false, 0.3);
+    });
+    parts.sort((x, y) => x.depth - y.depth);
+    if (o.plain) return `<path d="${parts.map((q) => q.path).join(' ')}" fill="${o.near || 'var(--fig)'}"/>`;
+    let out = '';
+    // ظل على الأرض
+    const xs = parts.length ? [Q.hl1[0], Q.hl2[0], Q.t1[0], Q.t2[0], Q.h[0], Q.p[0], Q.w1[0], Q.w2[0]] : [100];
+    const lo = Math.min(...xs), hi = Math.max(...xs), lowY = Math.max(Q.a1[1], Q.a2[1], Q.p[1], Q.h[1]);
+    const sh = Math.max(0.05, 0.16 - Math.max(0, 140 - lowY) * 0.004);
+    out += `<ellipse cx="${f1((lo + hi) / 2)}" cy="150" rx="${f1((hi - lo) / 2 + 10)}" ry="3.2" fill="#000" opacity="${f1(sh)}"/>`;
+    parts.forEach((q) => {
+      const far = q.depth < center - 3;
+      const fill = q.hot ? (far ? 'url(#gHotFar)' : 'url(#gHot)') : (far ? 'url(#gFar)' : 'url(#gBody)');
+      out += `<path d="${q.path}" fill="${fill}" stroke="rgba(0,0,0,.22)" stroke-width=".7"/>`;
+    });
+    // الوجه: عينان تظهران فقط إن كان الوجه مقابلًا للكاميرا
+    const up = norm3([S.h[0] - S.s[0], S.h[1] - S.s[1], 0]), F = S.fwd;
+    const lat = cross(F, up);
+    [-1, 1].forEach((sd) => {
+      const e = [S.h[0] + F[0] * 8 + up[0] * 1.6 + lat[0] * 3.4 * sd, S.h[1] + F[1] * 8 + up[1] * 1.6 + lat[1] * 3.4 * sd, S.h[2] + F[2] * 8 + lat[2] * 3.4 * sd];
+      const E = proj(e, a);
+      if (E[2] > Q.h[2] + 1.5) out += `<circle cx="${f1(E[0])}" cy="${f1(E[1])}" r="1.45" fill="#fff" opacity=".92"/>`;
+    });
     return out;
   }
+  const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 
   // ===== تحليل الحركة: أقصى إطار، والمفاصل الأكثر حركة =====
   const poseDist = (A, B) => ['h', 's', 'p', 'e1', 'w1', 'e2', 'w2', 'k1', 'a1', 'k2', 'a2'].reduce((t, k) => t + dist(A[k], B[k]), 0);
@@ -335,15 +374,15 @@
     const res = [], used = new Set();
     for (const [k, d] of ds) {
       if (d < Math.max(14, best * 0.6) || res.length >= 2) break;
-      const limbId = /1$/.test(k) ? 'n' + k[0] : /2$/.test(k) ? 'f' + k[0] : k;
-      const grp = { nw: 'na', na: 'nl', nk: 'nl', fw: 'fa', fa: 'fl', fk: 'fl' }[limbId] || limbId;
-      if (used.has(grp) || (grp === 'nl' && used.has('nk')) ) continue;
+      const grp = /1$/.test(k) ? (k[0] === 'w' || k[0] === 'e' ? 'arm1' : 'leg1') : /2$/.test(k) ? (k[0] === 'w' || k[0] === 'e' ? 'arm2' : 'leg2') : k;
+      if (used.has(grp)) continue;
       used.add(grp); res.push(k);
     }
     return res;
   }
   function arrowSvg(a, b, center) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+    if (L < 8) return '';
     const nx = -dy / L, ny = dx / L, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     let c = [m[0] + nx * L * 0.22, m[1] + ny * L * 0.22];
     const c2 = [m[0] - nx * L * 0.22, m[1] - ny * L * 0.22];
@@ -354,67 +393,78 @@
     return `<path d="M${pt(s0)} Q${pt(c)} ${pt(base)}" fill="none" stroke="var(--arrow)" stroke-width="2.6" stroke-dasharray="5 4" stroke-linecap="round"/>` +
       `<path d="M${pt(b)} L${pt([base[0] + uy * 5, base[1] - ux * 5])} L${pt([base[0] - uy * 5, base[1] + ux * 5])}Z" fill="var(--arrow)"/>`;
   }
-  /** طبقة التوضيح: خيال وضع البداية وأسهم اتجاه الحركة */
-  function guides(seq, target) {
+  /** طبقة التوضيح: ظل وضع البداية وأسهم اتجاه الحركة، بنفس زاوية التدوير */
+  function guides(seq, target, angle) {
     const A = seq[0];
     if (poseDist(A, target) < 12) return { ghost: '', arrows: '' };
-    const ghost = `<g opacity=".2">${body(A, { plain: true, near: 'var(--fig)', far: 'var(--fig)' })}</g>`;
-    const arrows = movers(A, target).map((k) => arrowSvg(A[k], target[k], mid(target))).join('');
+    const a = angle === undefined ? defaultAngle(A) : angle;
+    const ghost = `<g opacity=".17">${body(A, { plain: true, angle: a })}</g>`;
+    const SA = skeleton(A), SB = skeleton(target);
+    const P2 = (S, k) => { const q = proj(S[k], a); return [q[0], q[1]]; };
+    const ctr = P2(SB, 'm');
+    const arrows = movers(A, target).map((k) => arrowSvg(P2(SA, k), P2(SB, k), ctr)).join('');
     return { ghost, arrows };
   }
 
   function render(pose, o = {}) {
-    let out = propSvg(pose) + `<rect x="4" y="149" width="192" height="4" rx="2" fill="var(--mat)"/>`;
+    ensureDefs();
+    const a = o.angle === undefined ? defaultAngle(pose) : o.angle;
+    let out = propSvg(pose, a) + `<rect x="4" y="149" width="192" height="4" rx="2" fill="var(--mat)"/>`;
     if (o.ghost) out += o.ghost;
-    out += body(pose, o);
+    out += body(pose, Object.assign({}, o, { angle: a }));
     if (o.arrows) out += o.arrows;
     return out;
   }
 
-  /** صورة ثابتة واضحة: أقصى نقطة في الحركة + خيال البداية + أسهم + العضلات */
+  /** صورة ثابتة واضحة: أقصى نقطة في الحركة + ظل البداية + أسهم + العضلات */
   function still(svg, key, idx, opts = {}) {
     const seq = global.POSES[key] || global.POSES.squat;
-    svg.setAttribute('viewBox', '0 0 200 160');
+    svg.setAttribute('viewBox', VB);
     const i = idx === undefined ? peakIndex(seq) : idx;
-    const g = opts.guides === false ? {} : guides(seq, seq[i]);
-    svg.innerHTML = render(seq[i], { hl: opts.hl, ghost: g.ghost, arrows: g.arrows });
+    const g = opts.guides === false ? {} : guides(seq, seq[i], opts.angle);
+    svg.innerHTML = render(seq[i], { hl: opts.hl, angle: opts.angle, ghost: g.ghost, arrows: g.arrows });
   }
 
-  /** رسم متحرك. يعيد دالة إيقاف عليها: setSpeed(x)، pause()، play()، paused */
+  /** رسم متحرك. يعيد دالة إيقاف عليها: setSpeed، pause، play، goto، setAngle */
   function animate(svg, key, opts = {}) {
     const seq = global.POSES[key] || global.POSES.squat;
-    svg.setAttribute('viewBox', '0 0 200 160');
-    const noop = () => {}; noop.setSpeed = noop.pause = noop.play = () => {};
-    const g = guides(seq, seq[peakIndex(seq)]);
-    const ghost = opts.guides === false ? '' : g.ghost;
-    if (seq.length === 1 || opts.static) { svg.innerHTML = render(seq[opts.static ? 0 : seq.length - 1], { hl: opts.hl }); return noop; }
-    const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { still(svg, key, undefined, opts); return noop; }
-    const loop = seq.length > 2 ? seq : [seq[0], seq[1]];
+    svg.setAttribute('viewBox', VB);
+    let angle = opts.angle;
+    const ghostFor = () => (opts.guides === false ? '' : guides(seq, seq[peakIndex(seq)], angle).ghost);
+    let ghost = ghostFor();
+    const loop = seq.length > 2 ? seq : [seq[0], seq[1] || seq[0]];
     const n = loop.length;
     const dur = opts.duration || 1500, hold = opts.hold || 550;
-    let speed = 1, raf, last = null, el = 0, stopped = false, paused = false, lastI = -1;
-    function frame(ts) {
-      if (stopped) return;
-      if (last !== null && !paused) el += (ts - last) * speed;
-      last = ts;
-      const seg = dur + hold, tot = seg * n, e = el % tot;
+    const reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isStatic = seq.length === 1 || opts.static || reduce;
+    let speed = 1, raf, last = null, el = 0, stopped = false, paused = false, lastI = -1, dirty = true;
+    function draw() {
+      const seg = dur + hold, e = el % (seg * n);
       const i = Math.floor(e / seg), local = e - i * seg;
       const t = local < hold ? 0 : ease((local - hold) / dur);
-      const A = loop[i % n], B = loop[(i + 1) % n];
-      svg.innerHTML = render(interp(A, B, t), { hl: opts.hl, ghost });
+      const pose = isStatic ? seq[opts.static ? 0 : peakIndex(seq)] : interp(loop[i % n], loop[(i + 1) % n], t);
+      svg.innerHTML = render(pose, { hl: opts.hl, angle, ghost: isStatic ? '' : ghost });
       const cur = t < 0.5 ? i % n : (i + 1) % n;
-      if (cur !== lastI) { lastI = cur; if (opts.onFrame) opts.onFrame(cur); }
+      if (!isStatic && cur !== lastI) { lastI = cur; if (opts.onFrame) opts.onFrame(cur); }
+    }
+    function frame(ts) {
+      if (stopped) return;
+      if (last !== null && !paused && !isStatic) { el += (ts - last) * speed; dirty = true; }
+      last = ts;
+      if (dirty) { draw(); dirty = false; }
       raf = requestAnimationFrame(frame);
     }
+    draw();
     raf = requestAnimationFrame(frame);
     const stop = () => { stopped = true; cancelAnimationFrame(raf); };
     stop.setSpeed = (x) => { speed = x; };
     stop.pause = () => { paused = true; };
     stop.play = () => { paused = false; };
-    stop.goto = (k) => { el = k * (dur + hold); };
+    stop.goto = (k) => { el = k * (dur + hold); dirty = true; };
+    stop.setAngle = (x) => { angle = x; ghost = ghostFor(); dirty = true; };
+    stop.getAngle = () => (angle === undefined ? defaultAngle(seq[0]) : angle);
     return stop;
   }
 
-  global.Figure = { animate, render, still, peakIndex, keyFrames, keyOf };
+  global.Figure = { animate, render, still, peakIndex, keyFrames, keyOf, defaultAngle };
 })(window);
