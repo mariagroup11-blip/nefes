@@ -72,11 +72,13 @@
   // ================= الرسوم =================
   let stoppers = [];
   const stopAnims = () => { stoppers.forEach((f) => f()); stoppers = []; };
-  const figSvg = (key, cls = 'fig', idx) => `<svg class="${cls}" data-pose="${key}" ${idx !== undefined ? `data-idx="${idx}"` : ''} viewBox="0 0 200 160" aria-hidden="true"></svg>`;
+  // hl: العضلات الأساسية تُلوَّن بالأحمر على الجسم المرسوم
+  const figSvg = (key, cls = 'fig', idx, hl) => `<svg class="${cls}" data-pose="${key}" ${idx !== undefined ? `data-idx="${idx}"` : ''} ${hl ? `data-hl="${hl.join(' ')}"` : ''} viewBox="0 0 200 160" aria-hidden="true"></svg>`;
   function hydrateFigures(root = app) {
     $$('svg[data-pose]', root).forEach((svg) => {
-      if (svg.classList.contains('anim')) stoppers.push(Figure.animate(svg, svg.dataset.pose));
-      else Figure.still(svg, svg.dataset.pose, svg.dataset.idx !== undefined ? +svg.dataset.idx : undefined);
+      const hl = svg.dataset.hl ? svg.dataset.hl.split(' ') : undefined;
+      if (svg.classList.contains('anim')) stoppers.push(Figure.animate(svg, svg.dataset.pose, { hl }));
+      else Figure.still(svg, svg.dataset.pose, svg.dataset.idx !== undefined ? +svg.dataset.idx : undefined, { hl });
     });
   }
   // مكوّن اختيار مقطّع
@@ -95,6 +97,7 @@
     const views = { onboarding, home, plan, session, library, ex: exDetail, play, progress, profile };
     (views[r] || home)(arg);
     hydrateFigures();
+    if (r === 'ex' && EX[arg]) hydrateDemo(EX[arg]);
     app.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
@@ -299,7 +302,7 @@
       <p class="muted">${L(`الأسبوع ${fmt(pl.weekIndex + 1)} · ${S.profile.days} أيام · ${S.profile.minutes} دقيقة للجلسة. تتبدّل التمارين أسبوعيًا للتنويع، وتتكيّف الشدة مع تقييمك بعد كل جلسة.`, `Week ${pl.weekIndex + 1} · ${S.profile.days} days · ${S.profile.minutes} min per session. Exercises rotate weekly for variety, and intensity adapts to your rating after each session.`)}</p>
       ${pl.days.map((d, i) => { const dt = new Date(ws); dt.setDate(dt.getDate() + i); const done = logsOn(dkey(dt)).length > 0; const s = d.session; return `
         <a class="card list-item" href="#session/${i}" style="display:flex;${i === ti ? 'border-color:var(--accent)' : ''}">
-          ${s ? figSvg(EX[s.main[0].id].pose, '') : '<svg viewBox="0 0 200 160"><text x="100" y="95" text-anchor="middle" font-size="44">😌</text></svg>'}
+          ${s ? figSvg(EX[s.main[0].id].pose, '', undefined, EX[s.main[0].id].primary) : '<svg viewBox="0 0 200 160"><text x="100" y="95" text-anchor="middle" font-size="44">😌</text></svg>'}
           <div class="grow"><b>${dayName(i)}</b> ${i === ti ? `<span class="tag">${L('اليوم', 'Today')}</span>` : ''} ${done ? `<span class="tag">✓ ${L('منجز', 'Done')}</span>` : ''}<br>
           <span class="muted">${s ? `${typeIcon(s.type)} ${s.name} · ${fmt(s.estMinutes)} ${L('د', 'min')}` : L('راحة / مشي خفيف اختياري', 'Rest / optional light walk')}</span></div>
           <span>${L('‹', '›')}</span></a>`; }).join('')}
@@ -314,7 +317,7 @@
 
   function sessionItems(items, label) {
     if (!items.length) return '';
-    return `<div class="phase-h">${label}</div>` + items.map((it) => { const e = EX[it.id]; return `<a class="list-item" href="#ex/${e.id}">${figSvg(e.pose, '')}<div class="grow"><b>${exName(e)}</b><br><span class="muted">${e.primary.map(mShort).slice(0, 2).join(L('، ', ', '))}</span></div><span class="amt">${it.mode === 'reps' ? fmt(it.value) + L(' تكرار', ' reps') : fmt(it.value) + L(' ث', ' s')}</span></a>`; }).join('');
+    return `<div class="phase-h">${label}</div>` + items.map((it) => { const e = EX[it.id]; return `<a class="list-item" href="#ex/${e.id}">${figSvg(e.pose, '', undefined, e.primary)}<div class="grow"><b>${exName(e)}</b><br><span class="muted">${e.primary.map(mShort).slice(0, 2).join(L('، ', ', '))}</span></div><span class="amt">${it.mode === 'reps' ? fmt(it.value) + L(' تكرار', ' reps') : fmt(it.value) + L(' ث', ' s')}</span></a>`; }).join('');
   }
   function session(arg) {
     const pl = currentPlan(); const s = pl.days[+arg] && pl.days[+arg].session;
@@ -347,7 +350,7 @@
     const draw = () => {
       const q = libState.q.trim().toLowerCase();
       const list = window.EXERCISES.filter((e) => (libState.cat === 'all' || e.cat === libState.cat) && (libState.muscle === 'all' || e.primary.includes(libState.muscle) || e.secondary.includes(libState.muscle)) && (!q || e.name.includes(q) || e.en.toLowerCase().includes(q)));
-      $('#grid').innerHTML = list.length ? list.map((e) => `<a class="excard" href="#ex/${e.id}">${figSvg(e.pose, '')}<div class="t">${exName(e)}<small>${isAr() ? `<span dir="ltr">${e.en}</span><br>` : ''}${CATS[e.cat].icon} ${catName(e.cat)} · ${'●'.repeat(e.level)}${'○'.repeat(3 - e.level)}</small></div></a>`).join('') : `<p class="muted">${L('لا نتائج.', 'No results.')}</p>`;
+      $('#grid').innerHTML = list.length ? list.map((e) => `<a class="excard" href="#ex/${e.id}">${figSvg(e.pose, '', undefined, e.primary)}<div class="t">${exName(e)}<small>${isAr() ? `<span dir="ltr">${e.en}</span><br>` : ''}${CATS[e.cat].icon} ${catName(e.cat)} · ${'●'.repeat(e.level)}${'○'.repeat(3 - e.level)}</small></div></a>`).join('') : `<p class="muted">${L('لا نتائج.', 'No results.')}</p>`;
       hydrateFigures($('#grid'));
     };
     draw();
@@ -362,6 +365,31 @@
     const short = field === 'easier' ? 'e' : 'h';
     return esc(isAr() ? v : (EXEN[e.id] || {})[short] || v);
   }
+  // بطاقة الشرح المرئي: رسم متحرك + تحكم بالسرعة + إطارات مرقّمة + مفتاح الألوان
+  function demoCard(e) {
+    const seq = POSES[e.pose] || POSES.squat;
+    const kf = Figure.keyFrames(seq);
+    const hold = kf.length < 2;
+    const lbl = (n, i) => (i === 0 ? L('البداية', 'Start') : `${L('الوضع', 'Step')} ${n + 1}`);
+    return `<div class="card demo">
+      <div class="demo-stage">${hold ? figSvg(e.pose, 'fig', 0, e.primary) : `<svg class="fig" id="demoFig" viewBox="0 0 200 160" role="img" aria-label="${L('رسم توضيحي متحرك للحركة', 'Animated illustration of the movement')}"></svg>`}
+        ${hold ? '' : `<div class="demo-ctl"><button type="button" class="btn soft sm" id="demoPlay" aria-label="${L('إيقاف مؤقت', 'Pause')}">⏸</button>${segHtml('id="demoSpeed"', 1, [[0.5, L('بطيء', 'Slow')], [1, L('عادي', 'Normal')]])}</div>`}</div>
+      ${hold ? `<p class="demo-hold">🧘 ${L('وضعية ثابتة: اتخذ هذا الوضع وحافظ عليه طوال المدة.', 'Static hold: get into this position and hold it for the whole time.')}</p>` : `<p class="muted demo-tip">${L('الحركة بالترتيب (اضغط أي إطار لإيقافه عنده):', 'The movement in order (tap a frame to pause on it):')}</p><div class="frames" style="direction:${I18N.dir}">${kf.map((i, n) => `<button type="button" class="frame" data-i="${i}"><span class="num">${n + 1}</span>${figSvg(e.pose, 'fig', i, e.primary)}<small>${lbl(n, i)}</small></button>`).join('')}</div>`}
+      <div class="legend fig-legend"><span><i style="background:var(--m1)"></i>${L('العضلات الأساسية', 'Main muscles')}</span>${hold ? '' : `<span><i style="background:var(--fig);opacity:.25"></i>${L('الظل = وضع البداية', 'Shadow = start position')}</span><span><i class="dash"></i>${L('السهم = اتجاه الحركة', 'Arrow = direction of movement')}</span>`}</div>
+    </div>`;
+  }
+  function hydrateDemo(e) {
+    const svg = $('#demoFig'); if (!svg) return;
+    const frames = $$('.frame', app);
+    const ctl = Figure.animate(svg, e.pose, { hl: e.primary, onFrame: (i) => { const k = Figure.keyOf(POSES[e.pose])[i]; frames.forEach((f) => f.classList.toggle('on', +f.dataset.i === k)); } });
+    stoppers.push(ctl);
+    const btn = $('#demoPlay');
+    let paused = false;
+    const setPaused = (v) => { paused = v; paused ? ctl.pause() : ctl.play(); btn.textContent = paused ? '▶' : '⏸'; btn.setAttribute('aria-label', paused ? L('تشغيل', 'Play') : L('إيقاف مؤقت', 'Pause')); };
+    btn.onclick = () => setPaused(!paused);
+    $$('#demoSpeed button').forEach((b) => (b.onclick = () => { $$('#demoSpeed button').forEach((x) => x.classList.toggle('on', x === b)); ctl.setSpeed(+b.dataset.v); }));
+    frames.forEach((f) => (f.onclick = () => { ctl.goto(+f.dataset.i); setPaused(true); }));
+  }
   function exDetail(id) {
     const e = EX[id]; if (!e) { location.hash = 'library'; return; }
     const c = CATS[e.cat];
@@ -373,7 +401,7 @@
       <h1>${exName(e)}</h1>
       <div class="row" style="margin-bottom:10px"><span class="tag c" style="background:${c.color}">${c.icon} ${catName(e.cat)}</span><span class="tag">${levelName(e.level)}</span><span class="tag" dir="${isAr() ? 'ltr' : 'rtl'}">${isAr() ? e.en : e.name}</span><span class="tag">MET ${e.met}</span>${e.tags.map((t) => `<span class="tag">⚠️ ${tagTxt[t]}</span>`).join('')}</div>
       ${notOk ? `<div class="banner warn">${L('هذا التمرين غير مناسب لحالتك حسب ملفك (إصابة أو حمل أو تأثير عالٍ). جرّب النسخة الأسهل المقترحة بالأسفل.', 'This exercise is not suitable for you based on your profile (injury, pregnancy or high impact). Try the easier option below.')}</div>` : ''}
-      <div class="card">${figSvg(e.pose, 'fig anim')}<p class="muted" style="text-align:center;margin:.4rem 0 0">${L('رسم توضيحي متحرك للحركة', 'Animated illustration of the movement')}</p></div>
+      ${demoCard(e)}
       <div class="card"><h3>${L('العضلات العاملة', 'Muscles worked')}</h3>${Muscles.svg(e.primary, e.secondary)}
         <div class="legend"><span><i style="background:var(--m1)"></i>${L('أساسية', 'Primary')}</span><span><i style="background:var(--m2)"></i>${L('مساعدة', 'Secondary')}</span></div>
         <p><b>${L('الأساسية:', 'Primary:')}</b> ${e.primary.map(mName).join(L('، ', ', '))}<br><b>${L('المساعدة:', 'Secondary:')}</b> ${e.secondary.map(mName).join(L('، ', ', ')) || '—'}</p></div>
@@ -452,7 +480,7 @@
         ${st.kind === 'work' && st.mode === 'reps' ? `<button class="btn lg" id="pDone">✓ ${L('أنهيت', 'Done')}</button>` : `<button class="btn lg" id="pPause">${P.paused ? L('▶ استئناف', '▶ Resume') : L('⏸ إيقاف مؤقت', '⏸ Pause')}</button>`}
         <button class="btn soft" id="pNext">${isRest ? L('تخطَّ الراحة', 'Skip rest') : L('التالي ←', 'Next →')}</button>
       </div></div>`;
-    if (e) P.stopAnim = Figure.animate($('#pFig'), e.pose, isRest ? { static: true } : {});
+    if (e) P.stopAnim = Figure.animate($('#pFig'), e.pose, isRest ? { static: true, hl: e.primary } : { hl: e.primary });
     $('#pClose').onclick = () => { if (confirm(L('إنهاء الجلسة؟ سيُحفظ ما أنجزته إن تجاوز دقيقتين.', 'End the session? Your progress is saved if it exceeds 2 minutes.'))) { if (P.elapsed >= 120) finish(true); else location.hash = 'home'; } };
     $('#pVoice').onclick = () => { S.settings.voice = !S.settings.voice; save(); drawPlayer(); };
     $('#pPrev').onclick = () => enter(P.i - 1);
