@@ -87,6 +87,9 @@ label.f input, label.f select, textarea { display: block; width: 100%; margin-to
 .week .d.today { border-color: var(--accent); }
 .week .d.done { background: var(--accent); color: #fff; }
 .week .d.rest { opacity: .6; }
+.week.mini { margin: -6px 0 14px; gap: 4px; }
+.week.mini .d { cursor: default; padding: 4px 0; font-size: .68rem; }
+.week.mini .d:first-child { background: var(--accent); color: #fff; }
 
 /* تمارين */
 .exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }

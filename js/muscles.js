@@ -8,6 +8,15 @@
     glutes: 'الألوية (المقعدة)', hamstrings: 'الفخذ الخلفي', calves: 'السمانة (بطة الساق)', neck: 'الرقبة', cardio: 'القلب والرئتان'
   };
 
+  const NAMES_EN = {
+    chest: 'Chest (pectoralis major)', shoulders: 'Shoulders (deltoids)', biceps: 'Biceps', triceps: 'Triceps',
+    forearms: 'Forearms', abs: 'Abs (rectus abdominis)', obliques: 'Obliques', core: 'Deep core (transversus)',
+    hipFlexors: 'Hip flexors', quads: 'Quadriceps', adductors: 'Inner thigh (adductors)', abductors: 'Gluteus medius (abductors)',
+    traps: 'Trapezius', upperBack: 'Upper back (rhomboids)', lats: 'Lats', lowerBack: 'Lower back (erector spinae)',
+    glutes: 'Glutes', hamstrings: 'Hamstrings', calves: 'Calves', neck: 'Neck', cardio: 'Heart & lungs'
+  };
+  const name = (id) => (global.I18N && global.I18N.lang === 'en' ? NAMES_EN : NAMES)[id];
+
   // [cx, cy, rx, ry, rot] — مرسومة للجانب الأيسر ثم تُعكس
   const FRONT = {
     shoulders: [[34, 50, 8, 7, -20]], chest: [[48, 58, 11, 8, 0]], biceps: [[29, 74, 5, 10, 5]], forearms: [[25, 99, 4.5, 11, 8]],
@@ -42,7 +51,7 @@
     Object.entries(map).forEach(([id, list]) => {
       const fill = prim.includes(id) ? 'var(--m1)' : sec.includes(id) ? 'var(--m2)' : 'var(--m0)';
       list.forEach(([cx, cy, rx, ry, rot, single]) => {
-        const e = (x, r) => `<ellipse cx="${x + ox}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${r} ${x + ox} ${cy})" fill="${fill}"><title>${NAMES[id]}</title></ellipse>`;
+        const e = (x, r) => `<ellipse cx="${x + ox}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${r} ${x + ox} ${cy})" fill="${fill}"><title>${name(id)}</title></ellipse>`;
         s += e(cx, rot || 0);
         if (!single) s += e(120 - cx, -(rot || 0));
       });
@@ -51,13 +60,13 @@
   }
 
   function svg(prim = [], sec = []) {
-    return `<svg viewBox="0 0 250 236" class="muscle-map" role="img" aria-label="خريطة العضلات المستهدفة">
+    return `<svg viewBox="0 0 250 236" class="muscle-map" role="img" aria-label="${L('خريطة العضلات المستهدفة', 'Target muscle map')}">
       ${body(0)}${shapes(FRONT, 0, prim, sec)}
       ${body(130)}${shapes(BACK, 130, prim, sec)}
-      <text x="60" y="234" text-anchor="middle" class="mm-label">أمام</text>
-      <text x="190" y="234" text-anchor="middle" class="mm-label">خلف</text>
+      <text x="60" y="234" text-anchor="middle" class="mm-label">${L('أمام', 'Front')}</text>
+      <text x="190" y="234" text-anchor="middle" class="mm-label">${L('خلف', 'Back')}</text>
     </svg>`;
   }
 
-  global.Muscles = { NAMES, svg };
+  global.Muscles = { NAMES, NAMES_EN, name, svg };
 })(window);

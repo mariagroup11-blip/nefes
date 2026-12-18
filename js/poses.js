@@ -226,7 +226,7 @@
     out += pl([p.p, p.k2, p.a2, foot(p.k2, p.a2, p, 2)], 7, far);
     out += pl([p.s, p.e2, p.w2], 6, far);
     // الجذع (منحنى عبر m)
-    out += `<path d="M${p.s[0].toFixed(1)},${p.s[1].toFixed(1)} Q${(1.4 * m[0] - 0.2 * (p.s[0] + p.p[0])).toFixed(1)},${(1.4 * m[1] - 0.2 * (p.s[1] + p.p[1])).toFixed(1)}${p.p[0].toFixed(1)},${p.p[1].toFixed(1)}" fill="none" stroke="${near}" stroke-width="11" stroke-linecap="round"/>`;
+    out += `<path d="M${p.s[0].toFixed(1)},${p.s[1].toFixed(1)} Q${(1.4 * m[0] - 0.2 * (p.s[0] + p.p[0])).toFixed(1)},${(1.4 * m[1] - 0.2 * (p.s[1] + p.p[1])).toFixed(1)} ${p.p[0].toFixed(1)},${p.p[1].toFixed(1)}" fill="none" stroke="${near}" stroke-width="11" stroke-linecap="round"/>`;
     out += ln(p.s, p.h, 5, near);
     out += `<circle cx="${p.h[0].toFixed(1)}" cy="${p.h[1].toFixed(1)}" r="9" fill="${near}"/>`;
     out += pl([p.p, p.k1, p.a1, foot(p.k1, p.a1, p, 1)], 8, near);

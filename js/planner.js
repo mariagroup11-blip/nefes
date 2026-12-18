@@ -3,12 +3,13 @@
   const EX = () => global.EX_BY_ID;
 
   const SESSION_TYPES = {
-    strength: { name: 'مقاومة للجسم كاملًا', cat: 'strength', intensity: 'moderate' },
-    cardio: { name: 'كارديو', cat: 'cardio', intensity: 'moderate' },
-    hiit: { name: 'هيت HIIT', cat: 'hiit', intensity: 'vigorous' },
-    pilates: { name: 'بيلاتس + قوة', cat: 'pilates', intensity: 'light' },
-    mobility: { name: 'إطالة ومرونة وتوازن', cat: 'stretch', intensity: 'light' },
+    strength: { ar: 'مقاومة للجسم كاملًا', en: 'Full-body strength', cat: 'strength', intensity: 'moderate' },
+    cardio: { ar: 'كارديو', en: 'Cardio', cat: 'cardio', intensity: 'moderate' },
+    hiit: { ar: 'هيت HIIT', en: 'HIIT', cat: 'hiit', intensity: 'vigorous' },
+    pilates: { ar: 'بيلاتس + قوة', en: 'Pilates + strength', cat: 'pilates', intensity: 'light' },
+    mobility: { ar: 'إطالة ومرونة وتوازن', en: 'Stretch, mobility & balance', cat: 'stretch', intensity: 'light' },
   };
+  Object.values(SESSION_TYPES).forEach((t) => Object.defineProperty(t, 'name', { get() { return global.L(t.ar, t.en); } }));
 
   // قوالب الأسبوع حسب الهدف وعدد الأيام (كل قالب فيه يوما قوة على الأقل: مقاومة أو بيلاتس+قوة)
   const TEMPLATES = {
@@ -125,30 +126,30 @@
         const pool = (d.lowImpact || !d.allowHIIT ? CARDIO_LOW : CARDIO_HIGH).filter((id) => allowed(EX()[id], p, d));
         [0, 1].forEach((i) => { if (pool.length) main.splice(i * 3 + 2, 0, { id: pool[(rot + i) % pool.length], mode: 'time', value: round5(30 * Math.min(adapt, 1.4)), rest: 20 }); });
       }
-      note = 'توقف في كل مجموعة وأنت قادر على 2–3 تكرارات إضافية بأداء صحيح (ACSM 2026).';
+      note = global.L('توقف في كل مجموعة وأنت قادر على 2–3 تكرارات إضافية بأداء صحيح (ACSM 2026).', 'End each set with 2–3 good reps still in the tank (ACSM 2026).');
     } else if (type === 'cardio') {
       const pool = d.lowImpact ? CARDIO_LOW : CARDIO_LOW.concat(CARDIO_HIGH);
       const ok = pool.filter((id) => allowed(EX()[id], p, d));
       const n = Math.min(6, ok.length);
       for (let i = 0; i < n; i++) main.push({ id: ok[(i + rot) % ok.length], mode: 'time', value: round5(45 * Math.min(adapt, 1.4)), rest: 15 });
-      note = 'شدة معتدلة: تستطيع الكلام لكن لا تستطيع الغناء.';
+      note = global.L('شدة معتدلة: تستطيع الكلام لكن لا تستطيع الغناء.', 'Moderate intensity: you can talk but not sing.');
     } else if (type === 'hiit') {
       const ratio = { 1: [20, 40], 2: [30, 30], 3: [40, 20] }[p.level];
       const pool = d.lowImpact ? HIIT_LOW : HIIT_HIGH.concat(HIIT_LOW);
       const ok = [...new Set(pool)].filter((id) => allowed(EX()[id], p, d));
       for (let i = 0; i < Math.min(5, ok.length); i++) main.push({ id: ok[(i + rot) % ok.length], mode: 'time', value: round5(ratio[0] * Math.min(adapt, 1.3)), rest: ratio[1] });
-      note = `نسبة العمل إلى الراحة ${ratio[0]}:${ratio[1]} ثانية. المبتدئ يستهدف جهدًا 4–6 من 10. لا تكرر الهيت في يومين متتاليين.`;
+      note = global.L(`نسبة العمل إلى الراحة ${ratio[0]}:${ratio[1]} ثانية. المبتدئ يستهدف جهدًا 4–6 من 10. لا تكرر الهيت في يومين متتاليين.`, `Work:rest ${ratio[0]}:${ratio[1]} seconds. Beginners aim for effort 4–6 out of 10. Never do HIIT on consecutive days.`);
     } else if (type === 'pilates') {
       const pil = global.EXERCISES.filter((e) => e.cat === 'pilates' && allowed(e, p, d));
       const k = Math.min(minutes >= 30 ? 7 : 5, pil.length);
       for (let i = 0; i < k; i++) { const e = pil[(i + rot) % pil.length]; used.add(e.id); main.push({ id: e.id, ...workAmount(e, p, adapt), rest: 15 }); }
       ['knee', 'push'].forEach((pat, i) => { const id = pick(PATTERNS[pat], p, d, rot + i, used); if (id) main.push({ id, ...workAmount(EX()[id], p, adapt), rest: 30 }); });
-      note = 'ركّز على التحكم والتنفس وشدّ البطن نحو العمود الفقري. الجودة قبل العدد.';
+      note = global.L('ركّز على التحكم والتنفس وشدّ البطن نحو العمود الفقري. الجودة قبل العدد.', 'Focus on control, breathing and drawing the belly toward the spine. Quality over quantity.');
     } else if (type === 'mobility') {
       const hold = d.older ? 45 : 30;
       global.EXERCISES.filter((e) => (e.cat === 'stretch' || e.cat === 'balance') && allowed(e, p, d))
         .forEach((e) => main.push({ id: e.id, mode: 'time', value: hold, rest: 10 }));
-      note = 'إطالة حتى الإحساس بشدّ خفيف دون ألم، ودون ارتداد.';
+      note = global.L('إطالة حتى الإحساس بشدّ خفيف دون ألم، ودون ارتداد.', 'Stretch to mild tension, never pain, and no bouncing.');
     }
 
     // كبار السن: تمارين توازن في معظم الجلسات (WHO: 3 أيام فأكثر)
@@ -190,7 +191,7 @@
     for (let r = 1; r <= s.rounds; r++) {
       s.main.forEach((it) => add(it, 'main', r));
       if (r < s.rounds && steps[steps.length - 1].kind === 'rest') steps.pop(); // دمج الراحتين في راحة واحدة
-      if (r < s.rounds) steps.push({ kind: 'rest', secs: 60, phase: 'main', label: `راحة بين الجولات (${r}/${s.rounds})` });
+      if (r < s.rounds) steps.push({ kind: 'rest', secs: 60, phase: 'main', label: `${r}/${s.rounds}` });
     }
     s.cooldown.forEach((it) => add(it, 'cooldown'));
     if (steps.length && steps[steps.length - 1].kind === 'rest') steps.pop();
