@@ -9,9 +9,11 @@
   const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   // ================= الحالة والتخزين =================
-  const KEY = 'liyaqa_state_v1';
+  const KEY = 'nefes_state_v1';
+  const OLD_KEY = 'liyaqa_state_v1'; // الاسم السابق للتطبيق: تُنقل بياناته تلقائيًا
   const fresh = () => ({ profile: null, adapt: {}, logs: [], weights: [], settings: { voice: true, beep: true, weekStart: 6, lang: 'ar', weekDir: null } });
   let S = fresh();
+  try { if (!localStorage.getItem(KEY) && localStorage.getItem(OLD_KEY)) { localStorage.setItem(KEY, localStorage.getItem(OLD_KEY)); localStorage.removeItem(OLD_KEY); } } catch (e) { /* التخزين غير متاح */ }
   try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); S = Object.assign(fresh(), d); S.settings = Object.assign(fresh().settings, d.settings || {}); } } catch (e) { /* التخزين غير متاح */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* تجاهل */ } };
 
@@ -20,8 +22,8 @@
     I18N.lang = S.settings.lang === 'en' ? 'en' : 'ar';
     document.documentElement.lang = I18N.lang;
     document.documentElement.dir = I18N.dir;
-    document.title = L('لياقة البيت', 'Liyaqa Home Fitness');
-    $('.brand span').textContent = L('لياقة البيت', 'Liyaqa');
+    document.title = 'Nefes';
+    $('.brand span').textContent = 'Nefes';
     const navT = { home: ['اليوم', 'Today'], plan: ['البرنامج', 'Plan'], library: ['التمارين', 'Exercises'], progress: ['المتابعة', 'Progress'], profile: ['ملفي', 'Profile'] };
     $$('#nav a').forEach((a) => { a.lastChild.textContent = L(...navT[a.dataset.r]); });
     $('#nav').setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
@@ -587,7 +589,7 @@
     $('#sVoice').onchange = (e) => { S.settings.voice = e.target.checked; save(); };
     $('#sBeep').onchange = (e) => { S.settings.beep = e.target.checked; save(); };
     $('#resetAdapt').onclick = () => { S.adapt = {}; save(); toast(L('أُعيد ضبط الشدة', 'Intensity reset')); profile(); };
-    $('#exp').onclick = () => { const b = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `liyaqa-backup-${dkey(today())}.json`; a.click(); URL.revokeObjectURL(a.href); };
+    $('#exp').onclick = () => { const b = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `nefes-backup-${dkey(today())}.json`; a.click(); URL.revokeObjectURL(a.href); };
     $('#imp').onchange = async (e) => { try { const f = e.target.files[0]; const data = JSON.parse(await f.text()); if (!data.profile) throw new Error(); S = Object.assign(fresh(), data); S.settings = Object.assign(fresh().settings, data.settings || {}); save(); applyLang(); toast(L('تم الاستيراد', 'Imported')); route(); } catch (err) { toast(L('ملف غير صالح', 'Invalid file')); } };
     $('#wipe').onclick = () => { if (confirm(L('سيُحذف ملفك وكل سجلاتك نهائيًا من هذا الجهاز. هل أنت متأكد؟', 'Your profile and all logs will be permanently deleted from this device. Are you sure?'))) { const keep = { lang: S.settings.lang, weekDir: S.settings.weekDir }; S = fresh(); Object.assign(S.settings, keep); save(); ob = null; location.hash = 'onboarding'; } };
   }
